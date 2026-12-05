@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 
-name: a1:latest
+name: a1
 description: A1
 base-image: quay.io/fedora/fedora-silverblue
 image-version: 44
