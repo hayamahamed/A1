@@ -88,9 +88,4 @@ modules:
       - mitigations=auto
       - lockdown=confidentiality
       
-  - type: systemd
-    system:
-      disabled:
-        - flatpak-system-update.timer
-        
 
