@@ -90,9 +90,6 @@ modules:
       
   - type: systemd
     system:
-      enabled:
-        - selinux-lock.service
-        - selinux-guard.service
       disabled:
         - flatpak-system-update.timer
         
