@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+
+modules:
+  - type: files
+    files:
+      - source: system
+        destination: /
+
+  # Extensions that are not available as RPMs
+  - type: gnome-extensions
+    install:
+      - 3628 # ArcMenu by Andrew
+      - 1708 # Transparent Top Bar by zhanghai
+      - 7065 # Tiling shell by ferrarondomenico
+      - 5263 # Gtk4 DING by smedius
+
+  # 1. Remove stock packages, then restore the plymouth pieces that
+  #    removing fedora-logos drags out as dependents. This is a separate
+  #    transaction, so everything is on disk before the custom RPMs install.
+  - type: dnf
+    remove:
+      packages:
+        - gnome-software
+        - gnome-disk-utility
+        - gnome-system-monitor
+        - gnome-tour
+        - yelp
+        - malcontent-control
+        - firefox
+        - firefox-langpacks
+        - toolbox
+        - gnome-backgrounds
+        - f44-backgrounds-gnome
+        - f44-backgrounds-base
+        - fedora-workstation-backgrounds
+        - fedora-logos
+        - fedora-logos-httpd
+        - fedora-logos-classic
+        - gnome-shell-extension-places-menu
+        - gnome-shell-extension-launch-new-instance
+        - gnome-shell-extension-apps-menu
+        - gnome-shell-extension-background-logo
+        - gnome-shell-extension-window-list
+    install:
+      packages:
+        - plymouth-graphics-libs
+        - plymouth-plugin-script
+        - plymouth-plugin-two-step
+        - plymouth-plugin-label
+        - plymouth-scripts
+  
+        - gnome-shell-extension-caffeine
+  
+  - type: fonts
+    fonts:
+      nerd-fonts:
+        - JetBrainsMono
+      google-fonts:
+        - Roboto
+        - Open Sans
+        - Inter  
+    
+  - type: dnf
+    install:
+      packages:
+        - https://github.com/carbonwarp/12/releases/download/cw-software-latest/cw-software.rpm
+        - https://github.com/carbonwarp/12/releases/download/carbonwarp-backgrounds-latest/carbonwarp-backgrounds.rpm
+        - https://github.com/carbonwarp/12/releases/download/clearui-latest/clearui.rpm
+        - https://github.com/carbonwarp/12/releases/download/browsing-exp-latest/browsing-exp.rpm
+        - https://github.com/carbonwarp/12/releases/download/carbonwarp-logos-latest/carbonwarp-logos.rpm
+        - https://brave-browser-rpm-release.s3.brave.com/x86_64/brave-keyring-1.19-1.noarch.rpm
+        
+  - type: script
+    scripts:
+      - branding.sh
+    snippets:
+    # DING Gets denial for not having the x bit. this is a tmp patch until upstream fixes.
+      - "chmod +x -R /usr/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com/**"
+    # Nicer prompt with STDIN/OUT italic and command line starts with # so accidental copy past wont do anything.
+      - |-
+        cat >> ~/.bashrc <<'EOF'
+        PS1='\033[0;31m\]┌──\[\033[1;34m\]\u!\h\[\033[0;31m\]^\l\[\033[1;34m\] \w\n\[\033[0;31m\]#\[\033[0;03m\] '
+        EOF   
+      - plymouth-set-default-theme carbonwarp    
+  
+  - type: kargs
+    kargs:
+      - mitigations=auto
+      - lockdown=confidentiality
+      
+  - type: systemd
+    system:
+      enabled:
+        - selinux-lock.service
+        - selinux-guard.service
+      disabled:
+        - flatpak-system-update.timer
+        
+
