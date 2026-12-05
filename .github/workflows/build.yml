@@ -1,8 +1,6 @@
 name: 12
 on:
-  push:
-    tags:
-      - '*12-*'
+  workflow_dispatch:
 
   pull_request:
   workflow_dispatch:
