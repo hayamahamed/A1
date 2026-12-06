@@ -1,0 +1,11 @@
+FROM quay.io/fedora/fedora-silverblue:44
+
+ARG TARGETARCH
+COPY src/usr /usr
+COPY src/scripts /tmp/scripts
+
+RUN for s in /tmp/scripts/*; do \
+      printf ">>> Running $s"; bash $s "$TARGETARCH" \
+    done && \
+    rm -rf /tmp/scripts
+      

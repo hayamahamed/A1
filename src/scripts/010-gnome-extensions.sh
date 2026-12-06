@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euxo pipefail
+
+GNOME_VERSION=50
+EXT_IDS=(
+ 3628 # ArcMenu by Andrew
+ 1708 # Transparent Top Bar by zhanghai
+ 7065 # Tiling shell by ferrarondomenico
+ 5263 # Gtk4 DING by smedius
+)
+
+DEST=/usr/share/gnome-shell/extensions
+EGO="https://extensions.gnome.org"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+mkdir -p "$DEST"
+UUIDS=()
+
+for id in "${EXT_IDS[@]}"; do
+    echo ">> Extension $id (GNOME $GNOME_VERSION)"
+
+    info="$(curl -fsSL "$EGO/extension-info/?pk=$id&shell_version=$GNOME_VERSION")"
+
+    uuid="$(jq -er '.uuid' <<<"$info")" \
+        || { echo "!! $id: no uuid in response" >&2; exit 1; }
+    dl="$(jq -er '.download_url' <<<"$info")" \
+        || { echo "!! $id ($uuid): no build for GNOME $GNOME_VERSION" >&2; exit 1; }
+
+    curl -fsSL -o "$TMP/$uuid.zip" "$EGO$dl"
+
+    rm -rf "${DEST:?}/$uuid"
+    mkdir -p "$DEST/$uuid"
+    unzip -q -o "$TMP/$uuid.zip" -d "$DEST/$uuid"
+
+    # compile schemas if the zip shipped only the XML
+    if compgen -G "$DEST/$uuid/schemas/*.gschema.xml" >/dev/null \
+       && [ ! -f "$DEST/$uuid/schemas/gschemas.compiled" ]; then
+        glib-compile-schemas "$DEST/$uuid/schemas"
+    fi
+
+    UUIDS+=("$uuid")
+    echo "   installed $uuid"
+done
+
+chmod -R a+rX "$DEST"
+
+# enable them by default for all users via dconf
+mkdir -p /etc/dconf/db/local.d /etc/dconf/profile
+list="$(printf "'%s'," "${UUIDS[@]}")"
+cat > /etc/dconf/db/local.d/50-gnome-extensions <<EOF
+[org/gnome/shell]
+enabled-extensions=[${list%,}]
+EOF
+
+if [ ! -f /etc/dconf/profile/user ]; then
+    printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+fi
+
+dconf update
+echo "Done: ${UUIDS[*]}"

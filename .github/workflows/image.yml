@@ -1,0 +1,181 @@
+name: Image
+on:
+  push:
+    tags:
+      - '*-i-*'
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.meta.outputs.name }}
+      version: ${{ steps.meta.outputs.version }}
+      image: ${{ steps.meta.outputs.image }}
+      context: ${{ steps.meta.outputs.context }}
+    steps:
+      - name: Parse tag
+        id: meta
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"       # e.g. ci-i-1.1.0
+          name="${tag%%-i-*}"            # ci
+          version="${tag#*-i-}"          # 1.1.0
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+
+          if [ -z "$name" ] || [ -z "$version" ] || [ "$name" = "$tag" ]; then
+            echo "Tag '$tag' does not match <name>-i-<version>" >&2
+            exit 1
+          fi
+
+          {
+            echo "name=${name}"
+            echo "version=${version}"
+            echo "image=${REGISTRY}/${owner}/${name}"
+            echo "context=images/${name}"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CONTEXT: ${{ needs.prepare.outputs.context }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Containerfile exists
+        run: test -f "${CONTEXT}/Containerfile"
+
+      - name: Build (buildah)
+        run: |
+          set -euxo pipefail
+          buildah build \
+            --platform "linux/${{ matrix.arch }}" \
+            --tag "localhost/build:${{ matrix.arch }}" \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --file "${CONTEXT}/Containerfile" \
+            .
+
+      - name: Export as OCI archive
+        run: |
+          podman save --format oci-archive \
+            -o "image-${{ matrix.arch }}.tar" \
+            "localhost/build:${{ matrix.arch }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.arch }}
+          path: image-${{ matrix.arch }}.tar
+          retention-days: 1
+          compression-level: 0
+
+  push:
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ${{ needs.prepare.outputs.image }}
+      NAME: ${{ needs.prepare.outputs.name }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      LOCAL: localhost:5000/image
+    steps:
+      - name: Checkout (for cosign.pub)
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          merge-multiple: true
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: 'v2.4.1'
+
+      - name: Install crane
+        uses: imjasonh/setup-crane@v0.4
+
+      - name: Start local registry
+        run: |
+          set -euxo pipefail
+          podman run -d --name registry -p 5000:5000 docker.io/library/registry:2
+          for i in $(seq 1 20); do
+            curl -sf http://localhost:5000/v2/ && break
+            sleep 1
+          done
+
+      - name: Create manifest list and push to local registry
+        run: |
+          set -euxo pipefail
+          podman manifest create multiarch
+          podman manifest add multiarch "oci-archive:image-amd64.tar"
+          podman manifest add multiarch "oci-archive:image-arm64.tar"
+          podman manifest push --all --tls-verify=false \
+            --digestfile digest.txt \
+            multiarch "docker://${LOCAL}:${VERSION}"
+
+      - name: Sign in local registry (with Rekor)
+        env:
+          COSIGN_KEY: ${{ secrets.COSIGN_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euxo pipefail
+          DIGEST="$(cat digest.txt)"
+          cosign sign --yes --key env://COSIGN_KEY \
+            --allow-insecure-registry \
+            --sign-container-identity "${IMAGE}" \
+            -a component="${NAME}" \
+            -a version="${VERSION}" \
+            "${LOCAL}@${DIGEST}"
+          cosign verify --key cosign.pub \
+            --allow-insecure-registry \
+            -a component="${NAME}" \
+            -a version="${VERSION}" \
+            "${LOCAL}@${DIGEST}"
+
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            cosign login "${REGISTRY}" \
+              --username "${{ github.actor }}" --password-stdin
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            crane auth login "${REGISTRY}" \
+              --username "${{ github.actor }}" --password-stdin
+
+      - name: Copy image + signature to GHCR (staging tag only)
+        run: |
+          set -euxo pipefail
+          DIGEST="$(cat digest.txt)"
+          cosign copy --allow-insecure-registry \
+            "${LOCAL}@${DIGEST}" "${IMAGE}:pending-${VERSION}"
+
+      - name: Verify on GHCR, then publish real tags
+        run: |
+          set -euxo pipefail
+          DIGEST="$(cat digest.txt)"
+          test "$(crane digest "${IMAGE}:pending-${VERSION}")" = "${DIGEST}"
+          cosign verify --key cosign.pub \
+            -a component="${NAME}" \
+            -a version="${VERSION}" \
+            "${IMAGE}@${DIGEST}"
+
+          crane tag "${IMAGE}@${DIGEST}" "${VERSION}"
+          crane tag "${IMAGE}@${DIGEST}" latest
