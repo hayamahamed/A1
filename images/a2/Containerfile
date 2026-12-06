@@ -4,9 +4,9 @@ ARG TARGETARCH
 COPY src/usr /usr
 COPY src/scripts /tmp/scripts
 
-RUN set -euxo pipefail; \
-    for s in /tmp/scripts/*; do \
-      echo ">>> Running $s"; \
-      bash "$s" "$TARGETARCH"; \
-    done; \
-    rm -rf /tmp/scripts
+RUN set -euo pipefail; \
+    for s in /tmp/scripts/*.sh; do bash "$s" "$TARGETARCH"; done; \
+    rm -rf /tmp/scripts /var/cache/dnf /var/log/dnf*; \
+    ostree container commit
+
+RUN bootc container lint --fatal-warnings
