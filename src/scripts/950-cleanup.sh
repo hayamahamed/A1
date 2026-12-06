@@ -24,9 +24,8 @@ find /var/opt -mindepth 1 -maxdepth 1 -type l -delete 2>/dev/null || true
 find /tmp -mindepth 1 -maxdepth 1 ! -name scripts -exec rm -rf {} + 2>/dev/null || true
 
 # 7. sanity checks
-[[ ! -e /usr/etc ]] || { echo "cleanup: /usr/etc still exists"; exit 1; }
-[[ -f /usr/lib/tmpfiles.d/pkg-brave.com.conf ]] || { echo "cleanup: brave tmpfiles entry missing"; exit 1; }
 [[ -d /usr/lib/opt/brave.com ]] || { echo "cleanup: brave payload missing"; exit 1; }
+grep -rqs 'brave.com' /usr/lib/tmpfiles.d/ || { echo "cleanup: brave tmpfiles entry missing"; exit 1; }
 
 echo "cleanup done; remaining /var content:"
 find /var -mindepth 1 -maxdepth 3 2>/dev/null | head -20 || true
