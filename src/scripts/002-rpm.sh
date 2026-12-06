@@ -26,7 +26,7 @@ ADD=(
  https://github.com/carbonwarp/12/releases/download/carbonwarp-logos-latest/carbonwarp-logos.rpm
  
  # Architecture specific
- https://github.com/carbonwarp/12/releases/download/filee-latest/filee-${KARCH}.rpm
+ https://github.com/carbonwarp/12/releases/download/filinux-latest/filee-${KARCH}.rpm
 
 )
 
