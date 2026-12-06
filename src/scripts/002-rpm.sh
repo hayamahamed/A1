@@ -1,7 +1,7 @@
 #! /usr/bin/env bash
 set -euxo pipefail
 
-TARGETARCH=$1
+TARGETARCH=$1 # RPM PACKAGES USE KERNEL NAMING CONVENTIONS
 case "$TARGETARCH" in
   amd64|x86_64)  KARCH=x86_64  ;;
   arm64|aarch64) KARCH=aarch64 ;;
@@ -9,6 +9,8 @@ case "$TARGETARCH" in
 esac
 
 ADD=(
+ dnf-plugins-core
+ 
  plymouth-graphics-libs
  plymouth-plugin-script
  plymouth-plugin-two-step
@@ -22,10 +24,8 @@ ADD=(
  https://github.com/carbonwarp/12/releases/download/clearui-latest/clearui.rpm
  https://github.com/carbonwarp/12/releases/download/browsing-exp-latest/browsing-exp.rpm
  https://github.com/carbonwarp/12/releases/download/carbonwarp-logos-latest/carbonwarp-logos.rpm
- https://brave-browser-rpm-release.s3.brave.com/x86_64/brave-keyring-1.19-1.noarch.rpm # Ironic. Right?
  
  # Architecture specific
- https://github.com/brave/brave-browser/releases/download/v1.99.57/brave-origin-1.99.57-1.${KARCH}.rpm
  https://github.com/carbonwarp/12/releases/download/filee-latest/filee-${KARCH}.rpm
 
 )
@@ -63,5 +63,11 @@ for A in ${ADD[@]}; do
    echo "Adding $A"
    dnf install -y $A
 done
+
+dnf config-manager addrepo \
+  --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
+
+dnf install -y brave-origin
+rm -f /etc/yum.repos.d/brave-browser.repo
 
 
