@@ -64,10 +64,14 @@ for A in ${ADD[@]}; do
    dnf install -y $A
 done
 
+
+ls -ld /opt /opt/brave.com /usr/lib/opt/brave.com 2>&1 || true
+readlink -f /opt/brave.com || true
 dnf config-manager addrepo \
   --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
 
 dnf install -y brave-origin
 rm -f /etc/yum.repos.d/brave-browser.repo
-
+ls -ld /opt /opt/brave.com /usr/lib/opt/brave.com 2>&1 || true
+readlink -f /opt/brave.com || true
 
