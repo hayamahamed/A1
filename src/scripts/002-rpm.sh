@@ -54,7 +54,9 @@ REMOVE=(
 
 for R in ${REMOVE[@]}; do
    echo "Removing $R"
-   dnf remove -y $R --skip-unavailable
+   if rpm -q "$R" >/dev/null 2>&1; then
+     sudo dnf remove -y "$R"
+  fi
 done
 
 for A in ${ADD[@]}; do
