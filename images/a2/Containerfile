@@ -4,8 +4,9 @@ ARG TARGETARCH
 COPY src/usr /usr
 COPY src/scripts /tmp/scripts
 
-RUN for s in /tmp/scripts/*; do \
-      printf ">>> Running $s"; bash $s "$TARGETARCH" \
-    done && \
+RUN set -euxo pipefail; \
+    for s in /tmp/scripts/*; do \
+      echo ">>> Running $s"; \
+      bash "$s" "$TARGETARCH"; \
+    done; \
     rm -rf /tmp/scripts
-      
