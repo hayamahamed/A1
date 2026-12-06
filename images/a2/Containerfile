@@ -2,6 +2,7 @@ FROM quay.io/fedora/fedora-silverblue:44
 
 ARG TARGETARCH
 COPY src/usr /usr
+COPY src/etc /etc
 COPY src/scripts /tmp/scripts
 
 RUN set -euo pipefail; \
