@@ -6,8 +6,10 @@ COPY src/etc /etc
 COPY src/scripts /tmp/scripts
 
 RUN set -euo pipefail; \
-    for s in /tmp/scripts/*.sh; do bash "$s" "$TARGETARCH"; done; \
-    rm -rf /tmp/scripts /var/cache/dnf /var/log/dnf*; \
-    ostree container commit
+    for s in /tmp/scripts/*.sh; do \
+      echo ">>> Running $s"; \
+      bash "$s" "$TARGETARCH"; \
+    done; \
+    rm -rf /tmp/scripts /var/tmp/*
 
 RUN bootc container lint --fatal-warnings
