@@ -1,0 +1,131 @@
+
+name: Test Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      images:
+        description: Comma-separated image names (e.g. ci,base,desktop)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.meta.outputs.matrix }}
+    steps:
+      - name: Prepare image matrix
+        id: meta
+        env:
+          IMAGES: ${{ inputs.images }}
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import json
+          import os
+
+          images = [
+              item.strip()
+              for item in os.environ["IMAGES"].split(",")
+              if item.strip()
+          ]
+
+          if not images:
+              raise SystemExit("No images specified")
+
+          for image in images:
+              if not all(c.isalnum() or c in "-_." for c in image):
+                  raise SystemExit(f"Invalid image name: {image}")
+
+          matrix = {
+              "include": [
+                  {"name": image, "arch": arch, "runner": runner}
+                  for image in images
+                  for arch, runner in [
+                      ("amd64", "ubuntu-24.04"),
+                      ("arm64", "ubuntu-24.04-arm"),
+                  ]
+              ]
+          }
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("matrix=" + json.dumps(matrix) + "\n")
+          PY
+
+  test:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+
+    runs-on: ${{ matrix.runner }}
+
+    env:
+      NAME: ${{ matrix.name }}
+      ARCH: ${{ matrix.arch }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | podman login "$REGISTRY" \
+            --username "$GITHUB_ACTOR" \
+            --password-stdin
+
+      - name: Pull image
+        run: |
+          set -euxo pipefail
+          podman pull --platform "linux/${ARCH}" "${IMAGE}:latest"
+          podman image exists "${IMAGE}:latest"
+
+      - name: Start container
+        run: |
+          set -euxo pipefail
+          podman run -d --name under-test \
+            --entrypoint '["sleep","infinity"]' \
+            -v "${GITHUB_WORKSPACE}/tests/images:/tests:ro,z" \
+            "${IMAGE}:latest"
+
+      - name: Run tests
+        run: |
+          set -euxo pipefail
+          shopt -s nullglob
+
+          ran=0
+
+          for script in "tests/images/common/"* "tests/images/${NAME}/"*; do
+            [ -f "$script" ] || continue
+
+            rel="${script#tests/images/}"
+
+            echo "::group::${rel}"
+            podman exec under-test "/tests/${rel}"
+            echo "::endgroup::"
+
+            ran=$((ran + 1))
+          done
+
+          echo "Ran ${ran} test script(s) for ${NAME} on ${ARCH}"
+
+      - name: Container logs on failure
+        if: failure()
+        run: podman logs under-test || true
+
+      - name: Cleanup
+        if: always()
+        run: podman rm -f under-test || true
+

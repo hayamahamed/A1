@@ -2,7 +2,4 @@
 
 # see whats inside etc
 
-
-tree /etc || :
-
 cat /etc/os-release
