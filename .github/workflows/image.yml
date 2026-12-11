@@ -197,6 +197,9 @@ jobs:
       NAME: ${{ needs.prepare.outputs.name }}
       VERSION: ${{ needs.prepare.outputs.version }}
       LOCAL: localhost:5000/image
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout (for cosign.pub)
         uses: actions/checkout@v4
