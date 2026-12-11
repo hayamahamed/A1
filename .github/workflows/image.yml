@@ -1,4 +1,3 @@
-
 name: Image
 
 on:
@@ -9,8 +8,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
+  LOCAL_REGISTRY: localhost:5000
 
 jobs:
   prepare:
@@ -42,12 +46,15 @@ jobs:
             echo "context=images/${name}"
           } >> "$GITHUB_OUTPUT"
 
+  # Builds one arch per native runner. Nothing is pushed to GHCR here; the
+  # result is exported as an OCI archive and handed to the publish job.
   build:
     needs: prepare
     permissions:
       contents: read
-      packages: write
+      packages: read # only needed to pull :latest as rechunk reference
     strategy:
+      fail-fast: true
       matrix:
         include:
           - arch: amd64
@@ -82,7 +89,7 @@ jobs:
             --file "${CONTEXT}/Containerfile" \
             .
 
-      - name: Log in to GHCR
+      - name: Log in to GHCR (read-only use)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -119,15 +126,25 @@ jobs:
 
           sudo podman tag "$OUT" "$SRC"
 
-      - name: Push architecture image
+      - name: Export OCI archive
         run: |
           set -euxo pipefail
+          sudo podman save --format oci-archive \
+            --output "${RUNNER_TEMP}/image-${ARCH}.tar" \
+            "localhost/build:${ARCH}"
+          sudo chown "$(id -u):$(id -g)" "${RUNNER_TEMP}/image-${ARCH}.tar"
 
-          TAG="${IMAGE}:pending-${VERSION}-${ARCH}"
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image-${{ matrix.arch }}.tar
+          retention-days: 1
+          compression-level: 0 # layers are already compressed
+          if-no-files-found: error
 
-          sudo podman tag "localhost/build:${ARCH}" "$TAG"
-          sudo podman push "$TAG"
-
+  # Assembles, checks and signs everything against a throwaway local registry.
+  # GHCR is only touched after every local check and signature verification passed.
   publish:
     needs: [prepare, build]
     runs-on: ubuntu-24.04
@@ -135,6 +152,12 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
 
     env:
       IMAGE: ${{ needs.prepare.outputs.image }}
@@ -153,6 +176,120 @@ jobs:
       - name: Install crane
         uses: imjasonh/setup-crane@v0.4
 
+      - name: Download architecture archives
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/archives
+
+      - name: Write helpers
+        run: |
+          set -euo pipefail
+          cat > "${RUNNER_TEMP}/lib.sh" <<'EOF'
+          # check_meta <repo> <index-digest>
+          # Index must contain exactly linux/amd64 + linux/arm64 and every child
+          # config must carry the expected arch, version and revision labels.
+          check_meta() {
+            local repo="$1" digest="$2" index child platform arch cfg
+            index="$(crane manifest "${repo}@${digest}")"
+
+            jq -e '
+              (.manifests | length) == 2
+              and ([.manifests[].platform | "\(.os)/\(.architecture)"] | sort)
+                  == ["linux/amd64", "linux/arm64"]
+            ' <<<"$index" >/dev/null \
+              || { echo "Unexpected platforms in index ${digest}" >&2; return 1; }
+
+            while read -r child platform; do
+              arch="${platform#linux/}"
+              cfg="$(crane config "${repo}@${child}")"
+              jq -e --arg a "$arch" --arg v "$VERSION" --arg r "$GITHUB_SHA" '
+                .os == "linux"
+                and .architecture == $a
+                and .config.Labels["org.opencontainers.image.version"] == $v
+                and .config.Labels["org.opencontainers.image.revision"] == $r
+              ' <<<"$cfg" >/dev/null \
+                || { echo "Metadata mismatch in ${child} (${platform})" >&2; return 1; }
+            done < <(jq -r '.manifests[] | "\(.digest) \(.platform.os)/\(.platform.architecture)"' <<<"$index")
+          }
+
+          # verify_signed <repo> <digest>
+          # Signature must validate against cosign.pub AND its payload must claim
+          # the final GHCR identity, the exact digest and the expected annotations.
+          verify_signed() {
+            local repo="$1" digest="$2" out
+            out="$(cosign verify --key cosign.pub \
+              -a component="${NAME}" \
+              -a version="${VERSION}" \
+              -a revision="${GITHUB_SHA}" \
+              "${repo}@${digest}")"
+
+            jq -e --arg ref "$IMAGE" --arg d "$digest" \
+                  --arg c "$NAME" --arg v "$VERSION" --arg r "$GITHUB_SHA" '
+              length >= 1 and all(.[];
+                .critical.identity["docker-reference"] == $ref
+                and .critical.image["docker-manifest-digest"] == $d
+                and .optional.component == $c
+                and .optional.version == $v
+                and .optional.revision == $r)
+            ' <<<"$out" >/dev/null \
+              || { echo "Signature payload mismatch for ${repo}@${digest}" >&2; return 1; }
+          }
+          EOF
+
+      - name: Load archives into local registry
+        run: |
+          set -euxo pipefail
+          LOCAL="${LOCAL_REGISTRY}/${NAME}"
+
+          refs=()
+          for arch in amd64 arm64; do
+            skopeo copy --preserve-digests --dest-tls-verify=false \
+              "oci-archive:${RUNNER_TEMP}/archives/image-${arch}/image-${arch}.tar" \
+              "docker://${LOCAL}:${VERSION}-${arch}"
+            refs+=(-m "${LOCAL}@$(crane digest "${LOCAL}:${VERSION}-${arch}")")
+          done
+
+          # Index platforms are derived from each image's own config, so an
+          # arch mix-up between the two archives cannot slip through unnoticed.
+          crane index append -t "${LOCAL}:${VERSION}" "${refs[@]}"
+
+      - name: Check metadata (local)
+        run: |
+          set -euo pipefail
+          source "${RUNNER_TEMP}/lib.sh"
+          LOCAL="${LOCAL_REGISTRY}/${NAME}"
+
+          DIGEST="$(crane digest "${LOCAL}:${VERSION}")"
+          echo "$DIGEST" > "${RUNNER_TEMP}/digest.txt"
+
+          check_meta "$LOCAL" "$DIGEST"
+
+      - name: Sign in local registry and verify
+        env:
+          COSIGN_KEY: ${{ secrets.SIGNING_SECRET }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          source "${RUNNER_TEMP}/lib.sh"
+          LOCAL="${LOCAL_REGISTRY}/${NAME}"
+          DIGEST="$(cat "${RUNNER_TEMP}/digest.txt")"
+
+          # The signature is stored in the local registry but claims the final
+          # GHCR identity, so it stays valid after the copy.
+          cosign sign --yes --recursive \
+            --key env://COSIGN_KEY \
+            --sign-container-identity "${IMAGE}" \
+            -a component="${NAME}" \
+            -a version="${VERSION}" \
+            -a revision="${GITHUB_SHA}" \
+            "${LOCAL}@${DIGEST}"
+
+          CHILDREN="$(crane manifest "${LOCAL}@${DIGEST}" | jq -r '.manifests[].digest')"
+
+          for d in "$DIGEST" $CHILDREN; do
+            verify_signed "$LOCAL" "$d"
+          done
+
       - name: Log in to GHCR
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -160,70 +297,42 @@ jobs:
           echo "$TOKEN" | crane auth login "$REGISTRY" \
             --username "$GITHUB_ACTOR" --password-stdin
 
-          mkdir -p "$HOME/.docker"
-          crane auth login "$REGISTRY" \
-            --username "$GITHUB_ACTOR" \
-            --password "$TOKEN"
-
-      - name: Create and push multi-arch manifest
+      - name: Push signed image to GHCR (by digest only, no tags yet)
         run: |
-          set -euxo pipefail
+          set -euo pipefail
+          LOCAL="${LOCAL_REGISTRY}/${NAME}"
+          DIGEST="$(cat "${RUNNER_TEMP}/digest.txt")"
+          CHILDREN="$(crane manifest "${LOCAL}@${DIGEST}" | jq -r '.manifests[].digest')"
 
-          podman manifest create multiarch
-
-          for arch in amd64 arm64; do
-            TAG="${IMAGE}:pending-${VERSION}-${arch}"
-
-            podman pull "$TAG"
-            podman manifest add multiarch "$TAG"
+          # Signatures first, then the index (crane copies children with it).
+          # Digests are preserved, so the signatures stay valid.
+          for d in "$DIGEST" $CHILDREN; do
+            sig="sha256-${d#sha256:}.sig"
+            crane copy "${LOCAL}:${sig}" "${IMAGE}:${sig}"
           done
 
-          podman manifest push --all \
-            --digestfile digest.txt \
-            multiarch "docker://${IMAGE}:pending-${VERSION}"
+          crane copy "${LOCAL}@${DIGEST}" "${IMAGE}@${DIGEST}"
 
-      - name: Sign and verify
-        env:
-          COSIGN_KEY: ${{ secrets.SIGNING_SECRET }}
-          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+      - name: Re-verify on GHCR
         run: |
-          set -euxo pipefail
-
-          DIGEST="$(cat digest.txt)"
-
-          cosign sign --yes --recursive \
-            --key env://COSIGN_KEY \
-            --sign-container-identity "${IMAGE}" \
-            -a component="${NAME}" \
-            -a version="${VERSION}" \
-            "${IMAGE}@${DIGEST}"
-
+          set -euo pipefail
+          source "${RUNNER_TEMP}/lib.sh"
+          DIGEST="$(cat "${RUNNER_TEMP}/digest.txt")"
           CHILDREN="$(crane manifest "${IMAGE}@${DIGEST}" | jq -r '.manifests[].digest')"
 
+          # What GHCR serves must be byte-identical to what was signed locally.
+          test "$(crane digest "${IMAGE}@${DIGEST}")" = "$DIGEST"
+
+          check_meta "$IMAGE" "$DIGEST"
+
           for d in "$DIGEST" $CHILDREN; do
-            cosign verify --key cosign.pub \
-              -a component="${NAME}" \
-              -a version="${VERSION}" \
-              "${IMAGE}@${d}"
+            verify_signed "$IMAGE" "$d"
           done
 
       - name: Publish release tags
         run: |
-          set -euxo pipefail
-
-          DIGEST="$(cat digest.txt)"
-
-          test "$(crane digest "${IMAGE}:pending-${VERSION}")" = "${DIGEST}"
+          set -euo pipefail
+          DIGEST="$(cat "${RUNNER_TEMP}/digest.txt")"
 
           crane tag "${IMAGE}@${DIGEST}" "${VERSION}"
           crane tag "${IMAGE}@${DIGEST}" latest
-
-      - name: Delete temporary tags
-        if: success()
-        run: |
-          set -euxo pipefail
-
-          crane delete "${IMAGE}:pending-${VERSION}-amd64"
-          crane delete "${IMAGE}:pending-${VERSION}-arm64"
-          crane delete "${IMAGE}:pending-${VERSION}"
-
