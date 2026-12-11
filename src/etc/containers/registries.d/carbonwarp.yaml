@@ -1,0 +1,5 @@
+docker:
+  ghcr.io:
+    use-sigstore-attachments: true
+  quay.io:
+    use-sigstore-attachments: true

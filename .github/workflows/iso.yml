@@ -1,0 +1,63 @@
+name: Build ISO
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-iso:
+    name: Build ISO (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false   # an ARM failure won't cancel the x86 build
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Free disk space
+        uses: ublue-os/remove-unwanted-software@v9
+      - uses: actions/checkout@v4
+
+      - name: Build live image
+        run: sudo podman build --cap-add sys_admin --security-opt label=disable --squash -t localhost/my-iso .
+
+      - name: Build ISO
+        id: build
+        uses: ublue-os/titanoboa@main
+        with:
+          image-ref: localhost/my-iso
+          container-image: ghcr.io/hayamahamed/a2:latest
+
+      - name: Rename and Checksum ISO
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p output
+          case "$ARCH" in
+            x86_64) ISO=warp-x86_64.iso ;;
+            aarch64) ISO=carbonwarp-.arm64.iso ;;
+            *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+          esac
+          mv "${{ steps.build.outputs.iso-dest }}" "output/$ISO"
+          (cd output && sha256sum "$ISO" | tee "$ISO-CHECKSUM")
+          
+      - name: Upload ISO to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          aws s3 cp output/ \
+            "s3://${R2_BUCKET}/iso/${GITHUB_RUN_ID}/${{ matrix.arch }}/" \
+            --recursive \
+            --endpoint-url "$R2_ENDPOINT"
+
+      - name: Show R2 object location
+        run: |
+          echo "Uploaded ISO and checksum to R2 under:" >> "$GITHUB_STEP_SUMMARY"
+          echo "iso/${GITHUB_RUN_ID}/${{ matrix.arch }}/" >> "$GITHUB_STEP_SUMMARY"
+

@@ -1,0 +1,16 @@
+FROM quay.io/fedora/fedora-silverblue:44
+
+ARG TARGETARCH
+# COPY src/usr /usr
+COPY src/etc /etc
+COPY src/scripts /tmp/scripts
+
+RUN set -euo pipefail; \
+    for s in /tmp/scripts/*.sh; do \
+      echo ">>> Running $s"; \
+      bash "$s" "$TARGETARCH"; \
+    done; \
+    rm -rf /tmp/scripts; \
+    find /var/tmp /run -mindepth 1 -delete 2>/dev/null || true
+
+RUN bootc container lint --fatal-warnings
