@@ -1,78 +1,30 @@
-
 name: Test Images
 
 on:
   workflow_dispatch:
-    inputs:
-      images:
-        description: Comma-separated image names (e.g. ci,base,desktop)
-        required: true
-        type: string
 
 permissions:
   contents: read
   packages: read
 
-env:
-  REGISTRY: ghcr.io
-
 jobs:
-  prepare:
-    runs-on: ubuntu-24.04
-    outputs:
-      matrix: ${{ steps.meta.outputs.matrix }}
-    steps:
-      - name: Prepare image matrix
-        id: meta
-        env:
-          IMAGES: ${{ inputs.images }}
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          import json
-          import os
-
-          images = [
-              item.strip()
-              for item in os.environ["IMAGES"].split(",")
-              if item.strip()
-          ]
-
-          if not images:
-              raise SystemExit("No images specified")
-
-          for image in images:
-              if not all(c.isalnum() or c in "-_." for c in image):
-                  raise SystemExit(f"Invalid image name: {image}")
-
-          matrix = {
-              "include": [
-                  {"name": image, "arch": arch, "runner": runner}
-                  for image in images
-                  for arch, runner in [
-                      ("amd64", "ubuntu-24.04"),
-                      ("arm64", "ubuntu-24.04-arm"),
-                  ]
-              ]
-          }
-
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write("matrix=" + json.dumps(matrix) + "\n")
-          PY
-
   test:
-    needs: prepare
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+      matrix:
+        image:
+          - url: ghcr.io/hayamahamed/ci:latest
+            name: ci
+          - url: quay.io/hayamahamed/base:latest
+            name: base
+          - url: ghcr.io/hayamahamed/desktop:latest
+            name: desktop
 
-    runs-on: ${{ matrix.runner }}
+        arch:
+          - amd64
+          - arm64
 
-    env:
-      NAME: ${{ matrix.name }}
-      ARCH: ${{ matrix.arch }}
-      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout
@@ -82,15 +34,14 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$TOKEN" | podman login "$REGISTRY" \
+          echo "$TOKEN" | podman login ghcr.io \
             --username "$GITHUB_ACTOR" \
             --password-stdin
 
       - name: Pull image
         run: |
           set -euxo pipefail
-          podman pull --platform "linux/${ARCH}" "${IMAGE}:latest"
-          podman image exists "${IMAGE}:latest"
+          podman pull --platform "linux/${{ matrix.arch }}" "${{ matrix.image.url }}"
 
       - name: Start container
         run: |
@@ -98,16 +49,18 @@ jobs:
           podman run -d --name under-test \
             --entrypoint '["sleep","infinity"]' \
             -v "${GITHUB_WORKSPACE}/tests/images:/tests:ro,z" \
-            "${IMAGE}:latest"
+            "${{ matrix.image.url }}"
 
       - name: Run tests
+        env:
+          NAME: ${{ matrix.image.name }}
         run: |
           set -euxo pipefail
           shopt -s nullglob
 
           ran=0
 
-          for script in "tests/images/common/"* "tests/images/${NAME}/"*; do
+          for script in tests/images/common/* "tests/images/${NAME}"/*; do
             [ -f "$script" ] || continue
 
             rel="${script#tests/images/}"
@@ -119,7 +72,7 @@ jobs:
             ran=$((ran + 1))
           done
 
-          echo "Ran ${ran} test script(s) for ${NAME} on ${ARCH}"
+          echo "Ran ${ran} test script(s) for ${NAME}"
 
       - name: Container logs on failure
         if: failure()
@@ -128,4 +81,3 @@ jobs:
       - name: Cleanup
         if: always()
         run: podman rm -f under-test || true
-
