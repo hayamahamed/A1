@@ -13,12 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          - url: ghcr.io/hayamahamed/ci:latest
-            name: ci
-          - url: quay.io/hayamahamed/base:latest
-            name: base
-          - url: ghcr.io/hayamahamed/desktop:latest
-            name: desktop
+          - url: ghcr.io/hayamahamed/a2:latest
+            name: a2
 
         arch:
           - amd64
