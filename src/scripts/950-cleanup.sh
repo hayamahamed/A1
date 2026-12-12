@@ -2,11 +2,6 @@
 # Final cleanup before 999-initramfs.sh. Leaves only what belongs in a bootc image.
 set -euo pipefail
 
-# 1. /usr/etc is a bootc implementation detail; merge into /etc (never overwrite)
-if [[ -d /usr/etc ]]; then
-    cp -an /usr/etc/. /etc/
-    rm -rf /usr/etc
-fi
 
 # 2. package manager state and caches
 rm -rf /var/lib/dnf /var/lib/rpm-state /var/cache/* /var/tmp/*
