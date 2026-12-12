@@ -3,6 +3,10 @@
 set -euo pipefail
 
 
+# 1. 
+cp -an /usr/etc/. /etc/ || true
+rm -rf /usr/etc
+
 # 2. package manager state and caches
 rm -rf /var/lib/dnf /var/lib/rpm-state /var/cache/* /var/tmp/*
 
