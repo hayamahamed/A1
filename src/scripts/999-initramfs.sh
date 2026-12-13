@@ -33,3 +33,6 @@ cp -a /usr/lib/efi/*/*/EFI /boot/efi/
 cp "/boot/efi/EFI/fedora/grub${EFI}.efi" "/boot/efi/EFI/BOOT/fb${EFI}.efi"
 
 systemctl enable livesys.service livesys-late.service
+
+# Declare livesys's state directory so it gets created at boot
+echo 'd /var/lib/livesys 0755 root root - -' > /usr/lib/tmpfiles.d/livesys-state.conf
