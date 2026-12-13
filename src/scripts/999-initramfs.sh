@@ -1,43 +1,33 @@
-#! /usr/bin/env bash
+#!/usr/bin/env bash
 set -euxo pipefail
 
-# Regen initramfs - Wont work if the image is UKI-based
+# Prepare a Fedora atomic image for live boot + install (not for UKI-based images)
 
+case "$(uname -m)" in
+  x86_64)  efi=x64 ;;
+  aarch64) efi=aa64 ;;
+  *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
 
-kernel_count=0
-for kernel_path in /usr/lib/modules/*/; do
-  kernel_count=$(( kernel_count + 1 ))
-done
+dnf install -y dracut-live livesys-scripts grub2-pc-modules "grub2-efi-${efi}-cdboot"
 
-if [ "${kernel_count}" -gt 1 ]; then
-  echo "NOTE: Several versions of kernel's initramfs found."
-
-fi
-
-# Set dracut log levels using temporary configuration file.
-# This avoids logging messages to the system journal, which
-# impacts performance in the default configuration.
-temp_conf_file="$(mktemp '/etc/dracut.conf.d/zzz-loglevels-XXXXXXXXXX.conf')"
-cat >"${temp_conf_file}" <<'EOF'
-stdloglvl=4
-sysloglvl=0
-kmsgloglvl=0
-fileloglvl=0
-EOF
+# /root is a symlink on atomic systems, so make sure its target exists
+mkdir -p "$(realpath /root)"
 
 for kernel_path in /usr/lib/modules/*/; do
-  kernel_path="${kernel_path%/}"
-  initramfs_image="${kernel_path}/initramfs.img"
-  qual_kernel=${kernel_path##*/}
-  echo "Starting initramfs regeneration for kernel version: ${qual_kernel}"
-  dracut \
-    --kver "${qual_kernel}" \
-    --force \
-    --add 'ostree bootc' \
-    --no-hostonly \
-    --reproducible \
-    "${initramfs_image}"
-  chmod 0600 "${initramfs_image}"
+  kver="$(basename "$kernel_path")"
+  image="/usr/lib/modules/${kver}/initramfs.img"
+
+  DRACUT_NO_XATTR=1 dracut --force --zstd --no-hostonly --reproducible \
+    --add 'ostree bootc dmsquash-live dmsquash-live-autooverlay' \
+    --kver "$kver" "$image"
+  chmod 0600 "$image"
 done
 
-rm -- "${temp_conf_file}"
+# EFI files for the live media
+mkdir -p /boot/efi
+cp -a /usr/lib/efi/*/*/EFI /boot/efi/
+# Intentionally replace the fallback loader with GRUB
+cp "/boot/efi/EFI/fedora/grub${efi}.efi" "/boot/efi/EFI/BOOT/fb${efi}.efi"
+
+systemctl enable livesys.service livesys-late.service
