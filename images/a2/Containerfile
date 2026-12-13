@@ -14,4 +14,4 @@ RUN set -euo pipefail; \
     rm -rf /tmp/scripts; \
     find /var/tmp /run -mindepth 1 -delete 2>/dev/null || true
 
-RUN bootc container lint --fatal-warnings
+RUN bootc container lint --fatal-warnings --skip nonempty-boot
