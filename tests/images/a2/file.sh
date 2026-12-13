@@ -6,4 +6,5 @@ cat /etc/os-release
 
 echo $PS1
 
+cat /etc/bashrc
 
