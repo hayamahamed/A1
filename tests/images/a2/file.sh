@@ -8,4 +8,6 @@ echo $PS1
 
 cat /etc/bashrc
 
+ls /etc/profile.d
+
 bash -ic 'declare -p PS1'
