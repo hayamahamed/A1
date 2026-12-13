@@ -7,7 +7,14 @@ set -euxo pipefail
 # /root is a symlink on atomic systems, so make sure its target exists
 mkdir -p "$(realpath /root)"
 
+set -euo pipefail
+
+# Disable syslog logging during the build
+mkdir -p /etc/dracut.conf.d
+echo 'sysloglvl=0' > /etc/dracut.conf.d/99-no-syslog.conf
+
 for kernel_path in /usr/lib/modules/*/; do
+  [[ -f "${kernel_path}vmlinuz" ]] || continue
   kver="$(basename "$kernel_path")"
   image="/usr/lib/modules/${kver}/initramfs.img"
 
@@ -16,6 +23,7 @@ for kernel_path in /usr/lib/modules/*/; do
     --kver "$kver" "$image"
   chmod 0600 "$image"
 done
+rm /etc/dracut.conf.d/99-no-syslog.conf
 
 # EFI files for the live media
 mkdir -p /boot/efi
