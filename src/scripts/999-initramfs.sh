@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-# Prepare a Fedora atomic image for live boot + install (not for UKI-based images)
-
+case "$TARGETARCH" in
+  amd64|x86_64)  KARCH=x86_64 ; EFI=x64  ;;
+  arm64|aarch64) KARCH=aarch64; EFI=aa64 ;;
+  *) echo "Unsupported arch: $TARGETARCH" >&2; exit 1 ;;
+esac
 
 # /root is a symlink on atomic systems, so make sure its target exists
 mkdir -p "$(realpath /root)"
@@ -27,6 +30,6 @@ rm /etc/dracut.conf.d/99-no-syslog.conf
 mkdir -p /boot/efi
 cp -a /usr/lib/efi/*/*/EFI /boot/efi/
 # Intentionally replace the fallback loader with GRUB
-cp "/boot/efi/EFI/fedora/grub${efi}.efi" "/boot/efi/EFI/BOOT/fb${efi}.efi"
+cp "/boot/efi/EFI/fedora/grub${EFI}.efi" "/boot/efi/EFI/BOOT/fb${EFI}.efi"
 
 systemctl enable livesys.service livesys-late.service
