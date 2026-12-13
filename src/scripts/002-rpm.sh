@@ -2,33 +2,40 @@
 set -euxo pipefail
 
 TARGETARCH=$1 # RPM PACKAGES USE KERNEL NAMING CONVENTIONS
+
 case "$TARGETARCH" in
-  amd64|x86_64)  KARCH=x86_64  ;;
-  arm64|aarch64) KARCH=aarch64 ;;
+  amd64|x86_64)  KARCH=x86_64 ; EFI=x64  ;;
+  arm64|aarch64) KARCH=aarch64; EFI=aa64 ;;
   *) echo "Unsupported arch: $TARGETARCH" >&2; exit 1 ;;
 esac
 
 ADD=(
  dnf-plugins-core
- 
+
  plymouth-graphics-libs
  plymouth-plugin-script
  plymouth-plugin-two-step
  plymouth-plugin-label
  plymouth-scripts
-  
- gnome-shell-extension-caffeine  
- 
+
+ dracut-live
+ livesys-scripts
+ grub2-pc-modules
+
+ gnome-shell-extension-caffeine
+
  https://github.com/carbonwarp/12/releases/download/cw-software-latest/cw-software.rpm
  https://github.com/carbonwarp/12/releases/download/carbonwarp-backgrounds-latest/carbonwarp-backgrounds.rpm
  https://github.com/carbonwarp/12/releases/download/clearui-latest/clearui.rpm
  https://github.com/carbonwarp/12/releases/download/browsing-exp-latest/browsing-exp.rpm
  https://github.com/carbonwarp/12/releases/download/carbonwarp-logos-latest/carbonwarp-logos.rpm
- 
+
  # Architecture specific
  https://github.com/carbonwarp/12/releases/download/filinux-latest/filinux-${KARCH}.rpm
+ grub2-efi-${EFI}-cdboot
 
 )
+
 
 REMOVE=(
  gnome-software

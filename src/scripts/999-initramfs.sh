@@ -3,13 +3,6 @@ set -euxo pipefail
 
 # Prepare a Fedora atomic image for live boot + install (not for UKI-based images)
 
-case "$(uname -m)" in
-  x86_64)  efi=x64 ;;
-  aarch64) efi=aa64 ;;
-  *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-esac
-
-dnf install -y dracut-live livesys-scripts grub2-pc-modules "grub2-efi-${efi}-cdboot"
 
 # /root is a symlink on atomic systems, so make sure its target exists
 mkdir -p "$(realpath /root)"
