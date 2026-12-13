@@ -7,8 +7,6 @@ set -euxo pipefail
 # /root is a symlink on atomic systems, so make sure its target exists
 mkdir -p "$(realpath /root)"
 
-set -euo pipefail
-
 # Disable syslog logging during the build
 mkdir -p /etc/dracut.conf.d
 echo 'sysloglvl=0' > /etc/dracut.conf.d/99-no-syslog.conf
