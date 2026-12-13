@@ -3,10 +3,11 @@ set -euxo pipefail
 
 GNOME_VERSION=50
 EXT_IDS=(
- 3628 # ArcMenu by Andrew
- 1708 # Transparent Top Bar by zhanghai
- 7065 # Tiling shell by ferrarondomenico
- 5263 # Gtk4 DING by smedius
+ 3628    # arcmenu@arcmenu.com
+ 1708    # transparent-top-bar@zhanghai.me
+ 7065    # tilingshell@ferrarodomenico.com
+ 5263    # gtk4-ding@smedius.gitlab.com
+ 11599   # sticky-notes@johanan.in
 )
 
 DEST=/usr/share/gnome-shell/extensions
