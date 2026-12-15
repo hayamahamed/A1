@@ -16,4 +16,3 @@ RUN set -eux; \
     cp /boot/efi/EFI/fedora/grub$efi.efi /boot/efi/EFI/BOOT/fb$efi.efi; \
     systemctl enable livesys.service livesys-late.service
 
-COPY iso.yaml /usr/lib/bootc-image-builder/iso.yaml

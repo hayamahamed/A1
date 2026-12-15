@@ -23,7 +23,9 @@ ADD=(
  dracut-live
  livesys-scripts
  grub2-pc-modules
-
+ xorriso 
+ isomd5sum
+ 
  gnome-shell-extension-caffeine
 
  $RELEASE_URL/software-latest/software.rpm

@@ -18,7 +18,9 @@ jobs:
     steps:
       - name: Free disk space
         uses: ublue-os/remove-unwanted-software@v9
-      - uses: actions/checkout@v4
+      
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Build live image
         run: sudo podman build --cap-add sys_admin --security-opt label=disable --squash -t localhost/my-iso .

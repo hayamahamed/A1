@@ -1,10 +1,10 @@
 FROM quay.io/fedora/fedora-silverblue:44
 
 ARG TARGETARCH
-COPY src/usr /usr
-COPY src/etc /etc
+COPY src/a2/usr /usr
+COPY src/a2/etc /etc
 
-COPY src/scripts /tmp/scripts
+COPY src/a2/scripts /tmp/scripts
 
 RUN set -euo pipefail; \
     for s in /tmp/scripts/*.sh; do \
