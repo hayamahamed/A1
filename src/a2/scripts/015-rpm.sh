@@ -12,6 +12,10 @@ esac
 
 
 ADD=(
+ linux-firmware 
+ mesa-dri-drivers 
+ esa-vulkan-drivers
+ 
  dnf-plugins-core
 
  plymouth-graphics-libs

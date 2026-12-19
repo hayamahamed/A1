@@ -7,11 +7,7 @@ RUN set -eux; \
     esac; \
     dnf install -y "grub2-efi-$efi-cdboot"; \
     mkdir -p "$(realpath /root)"; \
-    kver=$(ls /usr/lib/modules | head -n1); \
-    DRACUT_NO_XATTR=1 dracut --force --zstd --no-hostonly \
-      --add "dmsquash-live dmsquash-live-autooverlay" \
-      "/usr/lib/modules/$kver/initramfs.img" "$kver"; \
-    mkdir -p /boot/efi; \
+
     cp -a /usr/lib/efi/*/*/EFI /boot/efi/; \
     cp /boot/efi/EFI/fedora/grub$efi.efi /boot/efi/EFI/BOOT/fb$efi.efi; \
     systemctl enable livesys.service livesys-late.service
