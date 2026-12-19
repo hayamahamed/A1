@@ -14,7 +14,7 @@ esac
 ADD=(
  linux-firmware 
  mesa-dri-drivers 
- esa-vulkan-drivers
+ mesa-vulkan-drivers
  
  dnf-plugins-core
 

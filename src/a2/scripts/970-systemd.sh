@@ -1,20 +1,26 @@
 #! /usr/bin/env bash
 
-systemctl enable livesys.service livesys-late.service
-
-
-
-SER=(
+ENABLE=(
  # Live Media
- livesys
- livesys-late
+ livesys.service
+ livesys-late.service
  
  # Security
- seza
+ seza.service
 )
 
 
-for S in ${SER[@]}; do
- systemcl enable $S.service
+
+
+DISABLE=(
+  rpm-ostreed-automatic.timer
+  flatpak-add-fedora-repos.service
+)
+
+for E in ${ENABLE[@]}; do
+ systemcl enable $S
 done
 
+for D in "${DISABLE[@]}"; do
+  systemctl disable "$D"
+done
