@@ -8,6 +8,6 @@ esac
 
 mkdir -p /boot/efi
 cp -a /usr/lib/efi/*/*/EFI /boot/efi/
-cp /boot/efi/EFI/fedora/grub$efi.efi /boot/efi/EFI/BOOT/fb$efi.efi
+cp /boot/efi/EFI/fedora/grub$EFI.efi /boot/efi/EFI/BOOT/fb$EFI.efi
 
 
