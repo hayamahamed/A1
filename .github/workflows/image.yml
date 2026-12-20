@@ -83,6 +83,9 @@ jobs:
 
           sudo buildah build \
             --platform "linux/${ARCH}" \
+            --cap-add=SYS_ADMIN \
+            --security-opt apparmor=unconfined \
+            --security-opt label=disable \
             --tag "localhost/build:${ARCH}" \
             --label "org.opencontainers.image.version=${VERSION}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
