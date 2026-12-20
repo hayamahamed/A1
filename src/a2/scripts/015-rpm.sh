@@ -32,7 +32,6 @@ ADD=(
  isomd5sum
 
  gnome-shell-extension-caffeine
- $RELEASE_URL/core-config-latest/core-config.rpm
  $RELEASE_URL/software-latest/software.rpm
  $RELEASE_URL/carbonwarp-backgrounds-latest/carbonwarp-backgrounds.rpm
  $RELEASE_URL/clearui-latest/clearui.rpm

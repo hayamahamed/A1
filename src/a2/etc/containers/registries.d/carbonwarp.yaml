@@ -1,0 +1,5 @@
+docker:
+  ghcr.io/carbonwarp:
+    use-sigstore-attachments: true
+  quay.io/carbonwarp:
+    use-sigstore-attachments: true
