@@ -1,12 +1,13 @@
 #! /usr/bin/env bash
+set -euo pipefail
 
 ENABLE=(
- # Live Media
- livesys.service
- livesys-late.service
- 
- # Security
- seza.service
+  # Live Media
+  livesys.service
+  livesys-late.service
+
+  # Security
+  seza.service
 )
 
 DISABLE=(
@@ -14,10 +15,11 @@ DISABLE=(
   flatpak-add-fedora-repos.service
 )
 
-for E in ${ENABLE[@]}; do
- systemctl enable $S
+for E in "${ENABLE[@]}"; do
+  systemctl enable "$E"
 done
 
 for D in "${DISABLE[@]}"; do
-  systemctl disable "$D"
+  # Unit may not exist in this base image; still removes dangling symlinks
+  systemctl disable "$D" || true
 done
