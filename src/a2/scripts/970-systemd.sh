@@ -9,16 +9,13 @@ ENABLE=(
  seza.service
 )
 
-
-
-
 DISABLE=(
   rpm-ostreed-automatic.timer
   flatpak-add-fedora-repos.service
 )
 
 for E in ${ENABLE[@]}; do
- systemcl enable $S
+ systemctl enable $S
 done
 
 for D in "${DISABLE[@]}"; do
