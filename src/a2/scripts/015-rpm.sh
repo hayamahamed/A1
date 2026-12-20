@@ -24,6 +24,11 @@ declare -A PKGS_ARCH=(
 
 # Distro packages to install (@KARCH@ and @EFI@ are filled in per arch)
 ADD=(
+  anaconda-live
+  libblockdev-{btrfs,lvm,dm}
+  udisks2-btrfs
+  yq
+  
   linux-firmware
   mesa-dri-drivers
   mesa-vulkan-drivers
