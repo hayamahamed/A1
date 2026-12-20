@@ -1,17 +1,15 @@
 FROM quay.io/fedora/fedora-silverblue:44
 
 ARG TARGETARCH
+
 COPY src/a2/usr /usr
 COPY src/a2/etc /etc
 
-COPY src/a2/scripts /tmp/scripts
-
-RUN set -euo pipefail; \
+RUN --mount=type=bind,source=src/a2/scripts,target=/tmp/scripts,ro \
+    set -euo pipefail; \
     for s in /tmp/scripts/*.sh; do \
       echo ">>> Running $s"; \
       bash "$s" "$TARGETARCH"; \
     done; \
-    rm -rf /tmp/scripts; \
-    find /var/tmp /run -mindepth 1 -delete 2>/dev/null || true
-
-RUN bootc container lint --fatal-warnings --skip nonempty-boot
+    find /var/tmp /run -mindepth 1 -delete 2>/dev/null || true; \
+    bootc container lint --fatal-warnings --skip nonempty-boot

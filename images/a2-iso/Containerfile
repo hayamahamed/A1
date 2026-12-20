@@ -1,0 +1,5 @@
+FROM ghcr.io/hayamahamed/a2:latest
+
+RUN --mount=type=bind,source=src/a2-iso,target=/src,ro \
+    --mount=type=cache,id=libdnf5,target=/var/tmp/libdnf5 \
+    bash /src/build.sh

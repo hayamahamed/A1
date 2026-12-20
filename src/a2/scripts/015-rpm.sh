@@ -12,10 +12,11 @@ esac
 
 
 ADD=(
- linux-firmware 
- mesa-dri-drivers 
+ linux-firmware
+ mesa-dri-drivers
  mesa-vulkan-drivers
- 
+ nvidia-gpu-firmware
+
  dnf-plugins-core
 
  plymouth-graphics-libs
@@ -27,11 +28,11 @@ ADD=(
  dracut-live
  livesys-scripts
  grub2-pc-modules
- xorriso 
+ xorriso
  isomd5sum
- 
- gnome-shell-extension-caffeine
 
+ gnome-shell-extension-caffeine
+ $RELEASE_URL/core-config-latest/core-config.rpm
  $RELEASE_URL/software-latest/software.rpm
  $RELEASE_URL/carbonwarp-backgrounds-latest/carbonwarp-backgrounds.rpm
  $RELEASE_URL/clearui-latest/clearui.rpm
@@ -46,6 +47,7 @@ ADD=(
 
 
 REMOVE=(
+ fedora-flathub-remote
  gnome-software
  gnome-tour
  yelp
