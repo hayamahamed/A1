@@ -106,7 +106,7 @@ jobs:
         run: |
           mkdir -p "$UPLOAD_DIR"
           if [[ "$ARCH" == "x86_64" ]]; then
-            sudo bash src/iso-common/bios.sh "$ISO_PATH" "$UPLOAD_DIR/$ISO_NAME"
+            sudo bash iso/bios.sh "$ISO_PATH" "$UPLOAD_DIR/$ISO_NAME"
             sudo rm -f "$ISO_PATH"
           else
             sudo mv "$ISO_PATH" "$UPLOAD_DIR/$ISO_NAME"
