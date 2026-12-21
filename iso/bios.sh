@@ -17,7 +17,7 @@ efi=$(echo "$work"/boot/eltorito_img*_uefi.img)
 # Add GRUB for BIOS
 mkdir -p "$work/tree/boot/grub2"
 cp -a /usr/lib/grub/i386-pc "$work/tree/boot/grub2/"
-grub2-mkimage -O i386-pc-eltorito -p /boot/grub2 \
+grub-mkimage -O i386-pc-eltorito -p /boot/grub2 \
   -o "$work/tree/boot/grub2/i386-pc/eltorito.img" biosdisk iso9660
 
 # Rebuild as a hybrid BIOS + UEFI ISO
