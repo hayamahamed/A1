@@ -3,9 +3,6 @@ set -euo pipefail
 
 ENABLE=(
   # Live Media
-  livesys.service
-  livesys-late.service
-
   # Security
   seza.service
 )
