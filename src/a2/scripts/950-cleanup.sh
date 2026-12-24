@@ -33,6 +33,11 @@ if [[ -d /var/lib/iscsi ]]; then
     rm -rf /var/lib/iscsi
 fi
 
+# Livesys
+echo 'd /var/lib/livesys 0755 root root - -' > /usr/lib/tmpfiles.d/zz-local-livesys.conf
+rm -rf /var/lib/livesys
+
+
 echo "cleanup done; remaining /var content:"
 find /var -mindepth 1 -maxdepth 3 2>/dev/null | head -20 || true
 
