@@ -20,7 +20,7 @@ for kernel_path in /usr/lib/modules/*/; do
   image="/usr/lib/modules/${kver}/initramfs.img"
 
   DRACUT_NO_XATTR=1 dracut --force --zstd --no-hostonly --reproducible \
-    --add 'ostree bootc dmsquash-live dmsquash-live-autooverlay' \
+    --add 'ostree bootc' \
     --kver "$kver" "$image"
   chmod 0600 "$image"
 done

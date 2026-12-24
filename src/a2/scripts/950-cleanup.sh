@@ -30,10 +30,3 @@ echo "cleanup done; remaining /var content:"
 find /var -mindepth 1 -maxdepth 3 2>/dev/null | head -20 || true
 
 
-# TMP_FILES
-
-# Declare the iSCSI state directories so systemd recreates them at boot
-if [ -d /var/lib/iscsi ]; then
-  find /var/lib/iscsi -type d -printf 'd %p %#m %u %g - -\n' \
-    > /usr/lib/tmpfiles.d/a2-iscsi.conf
-fi

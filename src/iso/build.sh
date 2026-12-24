@@ -185,7 +185,16 @@ fix_mnt() {
 #######################################################################################
 cleanup() {
     dnf clean all
+    
 }
+
+
+
+# Declare the iSCSI state directories so systemd recreates them at boot
+if [ -d /var/lib/iscsi ]; then
+  find /var/lib/iscsi -type d -printf 'd %p %#m %u %g - -\n' \
+    > /usr/lib/tmpfiles.d/a2-iscsi.conf
+fi
 
 #######################################################################################
 # main
