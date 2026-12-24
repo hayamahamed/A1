@@ -1,3 +1,6 @@
+FLATPAKS=(
+com.github.hugolabe.Wike
+com.mattjakeman.ExtensionManager
 io.github.rafatosta.gtasks
 org.altlinux.Tuner
 org.gnome.Boxes
@@ -13,4 +16,5 @@ org.gnome.Showtime
 org.gnome.Snapshot
 org.gnome.TextEditor
 org.gnome.Weather
-com.github.hugolabe.Wike
+io.missioncenter.MissionCenter
+)

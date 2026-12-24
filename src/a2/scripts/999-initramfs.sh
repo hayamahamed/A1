@@ -14,6 +14,8 @@ mkdir -p "$(realpath /root)"
 mkdir -p /etc/dracut.conf.d
 echo 'sysloglvl=0' > /etc/dracut.conf.d/99-no-syslog.conf
 
+plymouth-set-default-theme carbonwarp
+
 for kernel_path in /usr/lib/modules/*/; do
   [[ -f "${kernel_path}vmlinuz" ]] || continue
   kver="$(basename "$kernel_path")"
