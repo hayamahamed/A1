@@ -26,6 +26,13 @@ find /tmp -mindepth 1 -maxdepth 1 ! -name scripts -exec rm -rf {} + 2>/dev/null 
 [[ -d /usr/lib/opt/brave.com ]] || { echo "cleanup: brave payload missing"; exit 1; }
 grep -rqs 'brave.com' /usr/lib/tmpfiles.d/ || { echo "cleanup: brave tmpfiles entry missing"; exit 1; }
 
+# iscsi: declare the dirs in tmpfiles.d, then drop them from /var
+if [[ -d /var/lib/iscsi ]]; then
+    find /var/lib/iscsi -type d -printf 'd %p %#m %u %g - -\n' \
+        > /usr/lib/tmpfiles.d/zz-local-iscsi.conf
+    rm -rf /var/lib/iscsi
+fi
+
 echo "cleanup done; remaining /var content:"
 find /var -mindepth 1 -maxdepth 3 2>/dev/null | head -20 || true
 
