@@ -3,9 +3,11 @@ set -euxo pipefail
 
 RELEASE_URL="https://github.com/carbonwarp/12/releases/download"
 
+
 case $(uname -m) in
-        amd64|x64_86) KARCH=x64_86 EFI=x64 ;;
+        amd64|x86_64) KARCH=x64_86 EFI=x64    ;;
         arm64|aarch64) KARCH=aarch64 EFI=aa64 ;;
+        *) echo "Unsupported Arch" && exit 1  ;;
 esac
 
 # Our packages: name -> version
@@ -52,7 +54,7 @@ ADD=(
 
   gnome-shell-extension-caffeine
 
-  grub2-efi-$KARCH-cdboot
+  grub2-efi-$EFI-cdboot
 )
 
 # Packages to remove (skipped if not installed)
@@ -78,32 +80,30 @@ REMOVE=(
 )
 
 
-INSTALL=()
-install_package_name() {
-  # Our packages (sorted for deterministic order)
-  for name in $(printf '%s\n' "${!PKGS[@]}" | sort); do
-    INSTALL+=("$RELEASE_URL/${name}-${PKGS[$name]}/${name}.rpm")
-  done
-
-  # Our arch-specific packages
-  for name in $(printf '%s\n' "${!PKGS_ARCH[@]}" | sort); do
-    INSTALL+=("$RELEASE_URL/${name}-${PKGS_ARCH[$name]}/${name}-${KARCH}.rpm")
-  done
-}
-
 packages() {
-  for PACKAGES in ${ADD[@]}; do
-     dnf install -y ${PACKAGES}
-  done
-  
-  install_package_name 
-  for CWPACKAGES in ${INSTALL[@]}; do
-     dnf install -y ${CWPACKAGES}
-  done
-  
-  for R_PACKAGES in ${REMOVE[@]}; do
-     dnf remove -y ${R_PACKAGES}
-  done
+
+        for package in "${ADD[@]}"; do
+          dnf install -y "$package"
+        done
+
+        for package in "${!PKGS[@]}"; do
+          version="${PKGS[$package]}"
+          dnf install -y "$RELEASE_URL/$package-$version/$package.rpm"
+        done
+
+        for package in "${!PKGS_ARCH[@]}"; do
+          version="${PKGS_ARCH[$package]}"
+          dnf install -y "$RELEASE_URL/$package-$version/$package-$KARCH.rpm"
+        done
+        
+        for package in "${REMOVE[@]}"; do
+                if rpm -q "$package" >/dev/null 2>&1; then
+                  dnf remove -y "$package"
+                fi
+        done
+
+
 }
 
+packages
 dnf clean all
