@@ -5,7 +5,7 @@ RELEASE_URL="https://github.com/carbonwarp/12/releases/download"
 
 
 case $(uname -m) in
-        amd64|x86_64) KARCH=x64_86 EFI=x64    ;;
+        amd64|x86_64) KARCH=x86_64 EFI=x64    ;;
         arm64|aarch64) KARCH=aarch64 EFI=aa64 ;;
         *) echo "Unsupported Arch" && exit 1  ;;
 esac
