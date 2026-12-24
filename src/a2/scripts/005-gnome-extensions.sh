@@ -60,3 +60,9 @@ fi
 
 dconf update
 echo "Done: ${UUIDS[*]}"
+
+patch_e(){
+  sed -i 's/const welcome = existed ? null : welcomeNote(this._workAreas(), store.next_id, this._workspace());/const welcome = null;/' /usr/share/gnome-shell/extensions/sticky-notes@johanan.in/notes.js
+}
+
+patch_e

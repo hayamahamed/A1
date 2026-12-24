@@ -26,3 +26,4 @@ for kernel_path in /usr/lib/modules/*/; do
 done
 rm /etc/dracut.conf.d/99-no-syslog.conf
 
+
