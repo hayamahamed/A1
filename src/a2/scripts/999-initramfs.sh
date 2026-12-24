@@ -14,8 +14,6 @@ mkdir -p "$(realpath /root)"
 mkdir -p /etc/dracut.conf.d
 echo 'sysloglvl=0' > /etc/dracut.conf.d/99-no-syslog.conf
 
-plymouth-set-default-theme carbonwarp
-
 for kernel_path in /usr/lib/modules/*/; do
   [[ -f "${kernel_path}vmlinuz" ]] || continue
   kver="$(basename "$kernel_path")"
@@ -28,13 +26,3 @@ for kernel_path in /usr/lib/modules/*/; do
 done
 rm /etc/dracut.conf.d/99-no-syslog.conf
 
-# EFI files for the live media
-mkdir -p /boot/efi
-cp -a /usr/lib/efi/*/*/EFI /boot/efi/
-# Intentionally replace the fallback loader with GRUB
-cp "/boot/efi/EFI/fedora/grub${EFI}.efi" "/boot/efi/EFI/BOOT/fb${EFI}.efi"
-
-systemctl enable livesys.service livesys-late.service
-
-# Declare livesys's state directory so it gets created at boot
-echo 'd /var/lib/livesys 0755 root root - -' > /usr/lib/tmpfiles.d/livesys-state.conf
