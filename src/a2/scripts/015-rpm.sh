@@ -19,6 +19,7 @@ declare -A PKGS=(
   [clearui]=latest
   [browsing-exp]=latest
   [carbonwarp-logos]=latest
+  [luna]=latest
 )
 
 # Our arch-specific packages: name -> version
