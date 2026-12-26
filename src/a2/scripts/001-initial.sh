@@ -9,12 +9,3 @@ echo "127.0.0.1 carbonwarp" >> /usr/etc/hosts   && cat /usr/etc/hosts
 
 
 
-# REPO 
-sed -i -E \
-    -e '/^name=/{' \
-    -e '  s/ ?\$releasever//g' \
-    -e '  s/ ?- \$basearch//g' \
-    -e '  s/ ?\$basearch//g' \
-    -e "  s/^name=Fedora/name=Carbonwarp/" \
-    -e '}' \
-    /etc/yum.repos.d/fedora*.repo
