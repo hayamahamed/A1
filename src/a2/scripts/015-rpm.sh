@@ -52,11 +52,6 @@ ADD=(
   grub2-pc-modules
   xorriso
   isomd5sum
-
-  gnome-shell-extension-dash-to-dock
-  gnome-shell-extension-caffeine
-  gnome-shell-extension-places-menu
-  gnome-shell-extension-apps-menu
   
   grub2-efi-$EFI-cdboot
 )

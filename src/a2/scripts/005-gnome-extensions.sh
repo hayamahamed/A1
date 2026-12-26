@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+RPM_EXT=(
+  gnome-shell-extension-just-perfection
+  gnome-shell-extension-dash-to-dock
+  gnome-shell-extension-caffeine
+  gnome-shell-extension-places-menu
+  gnome-shell-extension-apps-menu
+)
+
 GNOME_VERSION=50
 EXT_IDS=(
  3628    # arcmenu@arcmenu.com
@@ -8,7 +16,12 @@ EXT_IDS=(
  7065    # tilingshell@ferrarodomenico.com
  5263    # gtk4-ding@smedius.gitlab.com
  11599   # sticky-notes@johanan.in
+ 11414   # global-menu@unmade.space
 )
+
+for RPM_EXT in ${RPM_EXT[@]}; do
+   dnf install -y "$RPM_EXT"
+done
 
 DEST=/usr/share/gnome-shell/extensions
 EGO="https://extensions.gnome.org"
